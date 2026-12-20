@@ -1,0 +1,22 @@
+# Keystores & signing secrets
+*.jks
+*.keystore
+*.idsig
+*.pfx
+*.pem
+.env
+
+# Build outputs & APKs (attached to GitHub Releases only)
+build/
+out/
+*.apk
+*.aab
+*.dex
+
+# Local backups & logs
+*_bak/
+*.log
+*.txt
+!SHA256SUMS.txt
+.DS_Store
+Thumbs.db
