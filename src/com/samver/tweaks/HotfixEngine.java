@@ -21,14 +21,11 @@ public final class HotfixEngine {
             if (cur >= LATEST_HOTFIX) return;
 
             if (cur < 1) {
-                // Hotfix #1: ensure Gadget HAL unlocked USB mode defaults to MTP (keeps ADB + MTP together on unlock)
-                Shell.run("/system/bin/svc usb setScreenUnlockedFunctions mtp >/dev/null 2>&1 || true", 6);
                 cur = 1;
             }
             if (cur < 2) {
-                // Hotfix #2: keep ContactsProvider & GMS exempt from Doze so contacts stay synced
+                // Keep ContactsProvider & GMS exempt from Doze
                 Shell.run("dumpsys deviceidle whitelist +com.android.providers.contacts +com.google.android.gms >/dev/null 2>&1 || true", 8);
-                // Keep Bionic Glass guard set even if gpulevel drops
                 Shell.setProp("debug.sysui.screenshot_blur", "-1");
                 cur = 2;
             }
