@@ -275,7 +275,7 @@ public class MainActivity extends Activity {
         navWrap.setPadding(Ui.dp(this, 22), 0, Ui.dp(this, 22), Ui.dp(this, 14));
         navBar = new LinearLayout(this);
         navBar.setOrientation(LinearLayout.HORIZONTAL);
-        navBar.setBackground(Ui.round(ThemeEngine.withAlpha(0xFF10131C, 228), ThemeEngine.outlineColor(), Math.max(1, Ui.dp(this, 0.9f)), Ui.dp(this, 999)));
+        navBar.setBackground(Ui.round(0xF610131C, ThemeEngine.outlineColor(), Math.max(1, Ui.dp(this, 0.9f)), Ui.dp(this, 999)));
         navBar.setElevation(Ui.dp(this, 10));
         navBar.setClipToOutline(true);
         int np = Ui.dp(this, 5);
@@ -471,7 +471,7 @@ public class MainActivity extends Activity {
         if (chipWrap != null) chipWrap.setBackground(Ui.round(ThemeEngine.cardSurface(), ThemeEngine.outlineColor(), Math.max(1, Ui.dp(this, 0.8f)), Ui.dp(this, 18)));
         if (settingsBtn != null) settingsBtn.setBackground(Ui.round(ThemeEngine.cardSurface(), ThemeEngine.outlineColor(), Math.max(1, Ui.dp(this, 0.8f)), Ui.dp(this, 18)));
         if (searchWrap != null) searchWrap.setBackground(Ui.round(ThemeEngine.cardSurface(), ThemeEngine.outlineColor(), Math.max(1, Ui.dp(this, 0.8f)), Ui.dp(this, 24)));
-        if (navBar != null) navBar.setBackground(Ui.round(ThemeEngine.withAlpha(0xFF10131C, 228), ThemeEngine.outlineColor(), Math.max(1, Ui.dp(this, 0.9f)), Ui.dp(this, 999)));
+        if (navBar != null) navBar.setBackground(Ui.round(0xF610131C, ThemeEngine.outlineColor(), Math.max(1, Ui.dp(this, 0.9f)), Ui.dp(this, 999)));
         for (int i = 0; i < 4; i++) {
             boolean act = i == activeTab;
             navItems[i].setBackground(act
