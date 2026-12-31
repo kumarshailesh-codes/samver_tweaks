@@ -28,11 +28,15 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 
 /**
  * Built-in HyperOS themes (from /product/etc/precust_theme) and
- * Pets Dynamic video wallpapers (from /product/media/wallpaper/pets_dynamic).
+ * System / Pets Dynamic wallpapers (from /product/media/wallpaper).
  */
 public final class BuiltInThemes {
     private static final String PREF = "samver_theme";
@@ -41,8 +45,9 @@ public final class BuiltInThemes {
     private static final String CONTENT = PRECUST_BASE + "/content";
     private static final String PREVIEW = PRECUST_BASE + "/preview/theme";
     private static final String THEME_DIR = "/data/system/theme";
-    private static final String STOCK_WP = "/product/media/wallpaper/wallpaper_BG.jpg";
-    private static final String PETS_DIR = "/product/media/wallpaper/pets_dynamic";
+    private static final String WP_ROOT = "/product/media/wallpaper";
+    private static final String STOCK_WP = WP_ROOT + "/wallpaper_BG.jpg";
+    private static final String PETS_DIR = WP_ROOT + "/pets_dynamic";
 
     public static final class ThemePack {
         public final String id;
@@ -251,10 +256,14 @@ public final class BuiltInThemes {
 
     public static Uri exportPetVideo(Context c, int idx) {
         String name = "Pets-Dynamic-Wallpaper-" + idx + ".mp4";
-        File src = new File(PETS_DIR + "/" + name);
-        if (!src.exists()) return null;
+        return exportMediaVideo(c, new File(PETS_DIR + "/" + name), "Pets");
+    }
+
+    public static Uri exportMediaVideo(Context c, File src, String subDir) {
+        if (src == null || !src.exists()) return null;
+        String name = src.getName();
         ContentResolver cr = c.getContentResolver();
-        String relPath = Environment.DIRECTORY_DOWNLOADS + "/Pets/";
+        String relPath = Environment.DIRECTORY_DOWNLOADS + "/" + subDir + "/";
         try {
             Uri col = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
             try (Cursor cur = cr.query(col,
@@ -290,6 +299,251 @@ public final class BuiltInThemes {
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    private static final class WpItem {
+        final File file;
+        final String label;
+        final String group;
+        final boolean isVideo;
+        WpItem(File file, String label, String group, boolean isVideo) {
+            this.file = file;
+            this.label = label;
+            this.group = group;
+            this.isVideo = isVideo;
+        }
+    }
+
+    private static void scanWallpapers(File dir, String rootPath, List<WpItem> out) {
+        File[] list = dir.listFiles();
+        if (list == null) return;
+        Arrays.sort(list, Comparator.comparing(File::getName));
+        for (File f : list) {
+            if (f.isDirectory()) {
+                if ("pets_dynamic".equalsIgnoreCase(f.getName())) continue;
+                scanWallpapers(f, rootPath, out);
+                continue;
+            }
+            String n = f.getName();
+            String lo = n.toLowerCase(Locale.ROOT);
+            if (lo.contains("_mask") || lo.contains("_subject")) continue;
+            boolean isImg = lo.endsWith(".jpg") || lo.endsWith(".jpeg") || lo.endsWith(".png") || lo.endsWith(".webp");
+            boolean isVid = lo.endsWith(".mp4");
+            if (!isImg && !isVid) continue;
+            String rel = f.getAbsolutePath().substring(rootPath.length());
+            if (rel.startsWith("/")) rel = rel.substring(1);
+            int slash = rel.lastIndexOf('/');
+            String group = slash > 0 ? rel.substring(slash > 0 && rel.indexOf('/') < slash ? rel.indexOf('/') + 1 : 0, slash) : "Stock";
+            group = group.replace('_', ' ');
+            String base = n.contains(".") ? n.substring(0, n.lastIndexOf('.')) : n;
+            if (base.length() > 14) base = base.substring(0, 12);
+            out.add(new WpItem(f, base.replace('_', ' '), group, isVid));
+        }
+    }
+
+    private static List<WpItem> listSystemWallpapers() {
+        List<WpItem> out = new ArrayList<>();
+        File root = new File(WP_ROOT);
+        if (root.exists()) scanWallpapers(root, root.getAbsolutePath(), out);
+        return out;
+    }
+
+    public static String systemWallpapersSummary() {
+        int imgs = 0, vids = 0;
+        for (WpItem w : listSystemWallpapers()) {
+            if (w.isVideo) vids++; else imgs++;
+        }
+        if (imgs == 0 && vids == 0) return "None found";
+        return imgs + " photos \u00B7 " + vids + " videos";
+    }
+
+    private static String applyImageWallpaper(Context c, File f, int flags) {
+        try (InputStream is = new FileInputStream(f)) {
+            WallpaperManager wm = WallpaperManager.getInstance(c);
+            wm.setStream(is, null, true, flags);
+            if ((flags & WallpaperManager.FLAG_LOCK) != 0) {
+                Shell.run("cp -f " + Shell.quote(f.getAbsolutePath()) + " " + THEME_DIR + "/lock_wallpaper && chown 6101:6101 " + THEME_DIR + "/lock_wallpaper && chmod 0644 " + THEME_DIR + "/lock_wallpaper", 8);
+            }
+            return flags == WallpaperManager.FLAG_SYSTEM ? "Home wallpaper set"
+                    : (flags == WallpaperManager.FLAG_LOCK ? "Lock wallpaper set" : "Home & Lock wallpaper set");
+        } catch (Throwable t) {
+            return "Failed: " + t.getMessage();
+        }
+    }
+
+    private static Bitmap decodeThumb565(String path, int reqW) {
+        try {
+            if (path == null || !new File(path).exists()) return null;
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(path, o);
+            int sample = 1;
+            while (o.outWidth / sample > reqW * 2) sample *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            o.inPreferredConfig = Bitmap.Config.RGB_565;
+            return BitmapFactory.decodeFile(path, o);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static void openSystemWallpapersDialog(Context c) {
+        List<WpItem> all = listSystemWallpapers();
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.round(Ui.SURFACE, Ui.OUTLINE_STRONG, Math.max(1, Ui.dp(c, 0.8f)), Ui.dp(c, 24)));
+        box.setPadding(Ui.dp(c, 16), Ui.dp(c, 16), Ui.dp(c, 16), Ui.dp(c, 12));
+        box.addView(Ui.text(c, "System Wallpapers", 18f, Ui.INK, true));
+        box.addView(Ui.text(c, "Built-in library from /product/media/wallpaper", 11.2f, Ui.INK_SUB, false));
+
+        android.view.View gap1 = new android.view.View(c);
+        gap1.setLayoutParams(new LinearLayout.LayoutParams(1, Ui.dp(c, 8)));
+        box.addView(gap1);
+
+        ScrollView sv = new ScrollView(c);
+        sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 390)));
+        LinearLayout grid = new LinearLayout(c);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(grid);
+
+        final int[] filter = {0}; // 0=All, 1=Photos, 2=Videos
+        Runnable render = () -> {
+            grid.removeAllViews();
+            List<WpItem> shown = new ArrayList<>();
+            for (WpItem w : all) {
+                if (filter[0] == 1 && w.isVideo) continue;
+                if (filter[0] == 2 && !w.isVideo) continue;
+                shown.add(w);
+            }
+            if (shown.isEmpty()) {
+                grid.addView(Ui.text(c, "No wallpapers found.", 12.2f, Ui.INK_SUB, false));
+                return;
+            }
+            for (int i = 0; i < shown.size(); i += 2) {
+                LinearLayout row = new LinearLayout(c);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlp.bottomMargin = Ui.dp(c, 8);
+                row.setLayoutParams(rlp);
+                for (int col = 0; col < 2; col++) {
+                    if (i + col >= shown.size()) {
+                        android.view.View sp = new android.view.View(c);
+                        sp.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+                        row.addView(sp);
+                        break;
+                    }
+                    WpItem w = shown.get(i + col);
+                    LinearLayout card = new LinearLayout(c);
+                    card.setOrientation(LinearLayout.VERTICAL);
+                    card.setBackground(Ui.ripple(c, Ui.SURFACE_HIGH, 12));
+                    card.setPadding(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 8));
+                    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (col == 0) clp.rightMargin = Ui.dp(c, 8);
+                    card.setLayoutParams(clp);
+
+                    ImageView iv = new ImageView(c);
+                    iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    iv.setBackground(Ui.round(Ui.SURFACE_TOP, Ui.OUTLINE_STRONG, 1, Ui.dp(c, 8)));
+                    iv.setClipToOutline(true);
+                    iv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 132)));
+                    card.addView(iv);
+
+                    Shell.async(() -> {
+                        Bitmap b = w.isVideo ? decodeVideoThumb(w.file.getAbsolutePath()) : decodeThumb565(w.file.getAbsolutePath(), Ui.dp(c, 110));
+                        if (b != null) Shell.ui(() -> iv.setImageBitmap(b));
+                    });
+
+                    TextView ttl = Ui.text(c, (w.isVideo ? "\u25B6 " : "") + w.label, 11.8f, Ui.INK, true);
+                    ttl.setSingleLine(true);
+                    ttl.setPadding(Ui.dp(c, 2), Ui.dp(c, 5), Ui.dp(c, 2), 0);
+                    card.addView(ttl);
+
+                    TextView sub = Ui.text(c, w.group, 10.2f, w.isVideo ? ThemeEngine.accent() : Ui.INK_SUB, false);
+                    sub.setSingleLine(true);
+                    sub.setPadding(Ui.dp(c, 2), 0, Ui.dp(c, 2), 0);
+                    card.addView(sub);
+
+                    card.setOnClickListener(v -> {
+                        if (w.isVideo) {
+                            Toast.makeText(c, "Saving video wallpaper...", Toast.LENGTH_SHORT).show();
+                            Shell.async(() -> {
+                                Uri u = exportMediaVideo(c, w.file, "Wallpapers");
+                                Shell.ui(() -> {
+                                    if (u == null) {
+                                        Toast.makeText(c, "Export failed", Toast.LENGTH_LONG).show();
+                                        return;
+                                    }
+                                    Toast.makeText(c, "Saved to Download/Wallpapers", Toast.LENGTH_LONG).show();
+                                    try {
+                                        Intent view = new Intent(Intent.ACTION_VIEW);
+                                        view.setDataAndType(u, "video/mp4");
+                                        view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                        c.startActivity(view);
+                                    } catch (Throwable ignored) {}
+                                });
+                            });
+                        } else {
+                            String[] opts = {"Set Home Screen", "Set Lock Screen", "Set Both"};
+                            new AlertDialog.Builder(c)
+                                    .setTitle(w.label)
+                                    .setItems(opts, (d2, which) -> {
+                                        int fl = which == 0 ? WallpaperManager.FLAG_SYSTEM
+                                                : (which == 1 ? WallpaperManager.FLAG_LOCK
+                                                : (WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK));
+                                        Toast.makeText(c, "Applying wallpaper...", Toast.LENGTH_SHORT).show();
+                                        Shell.async(() -> {
+                                            String msg = applyImageWallpaper(c, w.file, fl);
+                                            Shell.ui(() -> Toast.makeText(c, msg, Toast.LENGTH_SHORT).show());
+                                        });
+                                    }).show();
+                        }
+                    });
+                    row.addView(card);
+                }
+                grid.addView(row);
+            }
+        };
+
+        box.addView(Ui.segmented(c, new String[]{"All", "Photos", "Videos"}, 0, i -> {
+            filter[0] = i;
+            render.run();
+        }));
+        android.view.View gap2 = new android.view.View(c);
+        gap2.setLayoutParams(new LinearLayout.LayoutParams(1, Ui.dp(c, 8)));
+        box.addView(gap2);
+        box.addView(sv);
+
+        android.view.View gap3 = new android.view.View(c);
+        gap3.setLayoutParams(new LinearLayout.LayoutParams(1, Ui.dp(c, 8)));
+        box.addView(gap3);
+
+        AlertDialog dlg = new AlertDialog.Builder(c).setView(box).create();
+        if (dlg.getWindow() != null) dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+
+        LinearLayout btns = new LinearLayout(c);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        TextView pers = Ui.button(c, "Personalization", Ui.SURFACE_TOP, Ui.INK, v -> {
+            dlg.dismiss();
+            try {
+                Intent i = new Intent();
+                i.setClassName("com.android.thememanager", "com.android.thememanager.settings.WallpaperSettingsActivity");
+                c.startActivity(i);
+            } catch (Throwable t) {
+                Toast.makeText(c, "Theme personalization unavailable", Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        plp.rightMargin = Ui.dp(c, 8);
+        pers.setLayoutParams(plp);
+        TextView close = Ui.button(c, "Close", ThemeEngine.accent(), Color.WHITE, v -> dlg.dismiss());
+        close.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        btns.addView(pers);
+        btns.addView(close);
+        box.addView(btns);
+
+        render.run();
+        dlg.show();
     }
 
     public static void openThemesDialog(Context c, Runnable onApplied) {

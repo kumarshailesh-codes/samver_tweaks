@@ -377,6 +377,7 @@ public class MainActivity extends Activity {
         searchIndex.add(new SearchEntry("Font Library", "Live preview /product/fonts", "font typography serif misans", 1, this::openFontPicker));
         searchIndex.add(new SearchEntry("Built-in Themes", "Harry Potter, Limitless, Classic, Stock", "theme harry potter limitless classic icons lockscreen aod bootanimation", 1, () -> BuiltInThemes.openThemesDialog(this, () -> switchTab(activeTab))));
         searchIndex.add(new SearchEntry("Pets Dynamic Wallpapers", "Cat 1-6 live video wallpapers", "pets cat dynamic live video wallpaper", 1, () -> BuiltInThemes.openPetsDialog(this)));
+        searchIndex.add(new SearchEntry("System Wallpapers", "Built-in photo & live video gallery", "system wallpaper gallery photos videos home lock personalization", 1, () -> BuiltInThemes.openSystemWallpapersDialog(this)));
         searchIndex.add(new SearchEntry("Monet Wallpaper Accent", "Match wallpaper + glass intensity", "monet accent wallpaper theme color", 1, () -> switchTab(1)));
         searchIndex.add(new SearchEntry("SmoothCorner & MiShadow", "Squircle corners & depth shadows", "smoothcorner mishadow corner shadow freeform", 1, () -> switchTab(1)));
         searchIndex.add(new SearchEntry("Navigation Bar & Gesture Pill", "Gesture / Immersive / 3-Button", "navbar gesture pill immersive three button", 1, () -> switchTab(1)));
@@ -1213,13 +1214,8 @@ public class MainActivity extends Activity {
                 v -> BuiltInThemes.openPetsDialog(this)));
         themeLibCard.addView(Ui.insetDivider(this, 60));
         themeLibCard.addView(Ui.actionRow(this, R.drawable.ic_layers, 0,
-                "System Wallpapers", "108 built-in",
-                v -> {
-                    try {
-                        Intent i = new Intent(Intent.ACTION_SET_WALLPAPER);
-                        startActivity(Intent.createChooser(i, "Choose Wallpaper"));
-                    } catch (Throwable ignored) {}
-                }));
+                "System Wallpapers", BuiltInThemes.systemWallpapersSummary(),
+                v -> BuiltInThemes.openSystemWallpapersDialog(this)));
         content.addView(themeLibCard);
 
         content.addView(Ui.sectionLabel(this, "Super Island & Status Bar"));
