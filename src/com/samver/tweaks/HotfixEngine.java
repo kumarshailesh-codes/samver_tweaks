@@ -20,13 +20,9 @@ public final class HotfixEngine {
             int cur = sp.getInt("applied_ver", 0);
             if (cur >= LATEST_HOTFIX) return;
 
-            if (cur < 1) {
-                cur = 1;
-            }
             if (cur < 2) {
                 // Keep ContactsProvider & GMS exempt from Doze
                 Shell.run("dumpsys deviceidle whitelist +com.android.providers.contacts +com.google.android.gms >/dev/null 2>&1 || true", 8);
-                Shell.setProp("debug.sysui.screenshot_blur", "-1");
                 cur = 2;
             }
             sp.edit().putInt("applied_ver", cur).apply();

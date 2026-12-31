@@ -375,6 +375,8 @@ public class MainActivity extends Activity {
         searchIndex.add(new SearchEntry("Recents Layout", "Vertical / Horizontal / Stacked", "recents task stack launcher", 1, () -> switchTab(1)));
         searchIndex.add(new SearchEntry("Screen Color Profile", "Natural / Vivid / Auto Pro", "color profile srgb p3 vivid natural", 1, () -> switchTab(1)));
         searchIndex.add(new SearchEntry("Font Library", "Live preview /product/fonts", "font typography serif misans", 1, this::openFontPicker));
+        searchIndex.add(new SearchEntry("Built-in Themes", "Harry Potter, Limitless, Classic, Stock", "theme harry potter limitless classic icons lockscreen aod bootanimation", 1, () -> BuiltInThemes.openThemesDialog(this, () -> switchTab(activeTab))));
+        searchIndex.add(new SearchEntry("Pets Dynamic Wallpapers", "Cat 1-6 live video wallpapers", "pets cat dynamic live video wallpaper", 1, () -> BuiltInThemes.openPetsDialog(this)));
         searchIndex.add(new SearchEntry("Monet Wallpaper Accent", "Match wallpaper + glass intensity", "monet accent wallpaper theme color", 1, () -> switchTab(1)));
         searchIndex.add(new SearchEntry("SmoothCorner & MiShadow", "Squircle corners & depth shadows", "smoothcorner mishadow corner shadow freeform", 1, () -> switchTab(1)));
         searchIndex.add(new SearchEntry("Navigation Bar & Gesture Pill", "Gesture / Immersive / 3-Button", "navbar gesture pill immersive three button", 1, () -> switchTab(1)));
@@ -1197,6 +1199,28 @@ public class MainActivity extends Activity {
 
         LinearLayout styleList = Ui.groupCard(this);
         content.addView(styleList);
+
+        content.addView(Ui.sectionLabel(this, "Built-in Themes & Live Wallpapers"));
+        LinearLayout themeLibCard = Ui.groupCard(this);
+        String activeThemeName = BuiltInThemes.find(BuiltInThemes.activeId(this)).label;
+        themeLibCard.addView(Ui.actionRow(this, R.drawable.ic_tab_themes, ThemeEngine.accent(),
+                "Built-in Themes", activeThemeName,
+                v -> BuiltInThemes.openThemesDialog(this, () -> switchTab(activeTab))));
+        themeLibCard.addView(Ui.insetDivider(this, 60));
+        int petsN = BuiltInThemes.petsCount();
+        themeLibCard.addView(Ui.actionRow(this, R.drawable.ic_tab_studio, 0,
+                "Pets Dynamic Wallpapers", petsN > 0 ? (petsN + " live videos") : "Not bundled",
+                v -> BuiltInThemes.openPetsDialog(this)));
+        themeLibCard.addView(Ui.insetDivider(this, 60));
+        themeLibCard.addView(Ui.actionRow(this, R.drawable.ic_layers, 0,
+                "System Wallpapers", "108 built-in",
+                v -> {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_SET_WALLPAPER);
+                        startActivity(Intent.createChooser(i, "Choose Wallpaper"));
+                    } catch (Throwable ignored) {}
+                }));
+        content.addView(themeLibCard);
 
         content.addView(Ui.sectionLabel(this, "Super Island & Status Bar"));
         LinearLayout islList = Ui.groupCard(this);
